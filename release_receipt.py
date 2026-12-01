@@ -43,7 +43,20 @@ def describe(report):
     root = ET.fromstring(raw)
     if name(root) not in {"testsuites", "testsuite"}:
         raise Rejected("expected a JUnit testsuite or testsuites document")
-    cases = [element for element in root.iter() if name(element) == "testcase"]
+    # Follow only suite structure; extension/metadata trees cannot define tests.
+    suites = [root]
+    cases = []
+    while suites:
+        suite = suites.pop()
+        kind = name(suite)
+        for child in suite:
+            child_kind = name(child)
+            if child_kind == "testsuite":
+                suites.append(child)
+            elif kind == "testsuite" and child_kind == "testcase":
+                cases.append(child)
+    if len(cases) != sum(name(element) == "testcase" for element in root.iter()):
+        raise Rejected("testcase outside a JUnit testsuite")
     markers = [{name(child) for child in case} for case in cases]
     failures = sum(bool({"failure", "error"} & status) for status in markers)
     skipped = sum("skipped" in status for status in markers)

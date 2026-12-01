@@ -56,6 +56,21 @@ class GateTests(unittest.TestCase):
     def test_empty_with_false_summary(self):
         self.reject(self.record("<testsuite tests='9'/>"), "0 cases")
 
+    def test_case_in_metadata_cannot_make_report_green(self):
+        xml = "<testsuite><metadata><testcase/></metadata></testsuite>"
+        self.reject(self.record(xml), "testcase outside a JUnit testsuite")
+        self.assertFalse((self.repo / "receipt.json").exists())
+
+    def test_stray_case_rejected_even_with_valid_case(self):
+        xml = "<testsuites><testsuite><testcase/></testsuite><testcase/></testsuites>"
+        self.reject(self.record(xml), "testcase outside a JUnit testsuite")
+
+    def test_namespaced_nested_suites_are_supported(self):
+        xml = ("<testsuites xmlns='urn:example:junit'><testsuite><testsuite>"
+               "<testcase/></testsuite></testsuite></testsuites>")
+        self.assertEqual(self.record(xml).returncode, 0)
+        self.assertEqual(self.cli("verify").returncode, 0)
+
     def test_skipped_only(self):
         self.reject(self.record("<testsuite><testcase><skipped/></testcase></testsuite>"), "1 skipped")
 
